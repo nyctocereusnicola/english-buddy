@@ -372,21 +372,30 @@ class App {
       return;
     }
 
-    ui.showToast('翻译中...', 1000);
+    const hasKey = ai.hasKey();
+    if (!hasKey) {
+      ui.showToast('⚡ 离线模式（查词库）...', 1000);
+    } else {
+      ui.showToast(`${ai.getProviderName()} 翻译中...`, 1500);
+    }
 
     if (this.state.translateMode === 'quick') {
       const result = await translator.quickTranslate(text);
       if (result) {
         ui.renderTranslateResult(result, 'quick');
       } else {
-        ui.showToast('翻译失败，请确保已配置 API Key');
+        ui.showToast('❌ 未找到翻译，请尝试输入单个词或配置 AI Key');
       }
     } else {
+      if (!hasKey) {
+        ui.showToast('💡 学习模式需要配置 AI Key，请去设置页配置');
+        return;
+      }
       const result = await translator.learnTranslate(text, this.state.translateDirection);
       if (result) {
         ui.renderTranslateResult(result, 'learn');
       } else {
-        ui.showToast('翻译失败，请确保已配置 API Key');
+        ui.showToast('❌ 翻译失败，请检查网络或 API Key');
       }
     }
 

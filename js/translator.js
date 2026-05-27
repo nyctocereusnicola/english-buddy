@@ -12,6 +12,60 @@ class Translator {
   }
 
   /**
+   * 离线词汇双向查找（中→英 / 英→中）
+   */
+  _vocabLookup(text) {
+    const trim = text.trim();
+    const lower = trim.toLowerCase();
+
+    // 精确匹配英文词
+    const byEn = VOCAB_DATA.find((w) => w.word.toLowerCase() === lower);
+    if (byEn) {
+      return {
+        type: 'vocab',
+        english: byEn.word,
+        chinese: byEn.chinese,
+        pos: byEn.pos,
+        definition: byEn.definition,
+        examples: byEn.examples,
+        category: byEn.category
+      };
+    }
+
+    // 精确匹配中文释义
+    const byZh = VOCAB_DATA.find((w) => w.chinese === trim);
+    if (byZh) {
+      return {
+        type: 'vocab',
+        english: byZh.word,
+        chinese: byZh.chinese,
+        pos: byZh.pos,
+        definition: byZh.definition,
+        examples: byZh.examples,
+        category: byZh.category
+      };
+    }
+
+    // 模糊搜索：包含匹配
+    const fuzzyEn = VOCAB_DATA.filter((w) => w.word.toLowerCase().includes(lower));
+    const fuzzyZh = VOCAB_DATA.filter((w) => w.chinese.includes(trim));
+    const fuzzy = [...new Set([...fuzzyEn, ...fuzzyZh])].slice(0, 5);
+
+    if (fuzzy.length > 0) {
+      return {
+        type: 'fuzzy',
+        matches: fuzzy.map((w) => ({
+          english: w.word,
+          chinese: w.chinese,
+          pos: w.pos
+        }))
+      };
+    }
+
+    return null;
+  }
+
+  /**
    * Quick translate (word or sentence)
    */
   async quickTranslate(text) {
@@ -21,15 +75,15 @@ class Translator {
       const result = await ai.translate(text, isChinese ? 'zh2en' : 'en2zh');
       if (result) {
         await storage.saveTranslation({ source: text, result, direction: isChinese ? 'zh2en' : 'en2zh' });
-        return result;
+        return { type: 'ai', content: result };
       }
+      // AI 调用失败，继续走离线兜底
     }
 
-    // Fallback: basic word lookup from vocab
-    const lower = text.toLowerCase().trim();
-    const found = VOCAB_DATA.find((w) => w.word.toLowerCase() === lower);
-    if (found) {
-      return `Translation: ${found.chinese}\nNotes: ${found.definition}\n\nExamples:\n${found.examples.map((e) => '· ' + e).join('\n')}`;
+    // 离线词汇查找
+    const vocabResult = this._vocabLookup(text);
+    if (vocabResult) {
+      return vocabResult;
     }
     return null;
   }

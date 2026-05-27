@@ -461,15 +461,35 @@ class UI {
     });
   }
 
-  renderTranslateResult(parsed, mode) {
+  renderTranslateResult(result, mode) {
     const output = document.getElementById('translate-output');
     const content = document.getElementById('translate-content');
     if (!output || !content) return;
     output.classList.remove('hidden');
 
-    if (mode === 'quick') {
-      content.innerHTML = `<pre style="white-space:pre-wrap;font-family:inherit;">${parsed}</pre>`;
-    } else if (typeof parsed === 'object') {
+    // 处理离线词汇查找结果
+    if (result.type === 'vocab') {
+      content.innerHTML = `
+        <div class="t-result"><strong>${result.english}</strong> <span class="t-pos">${result.pos}</span></div>
+        <div class="t-result">${result.chinese}</div>
+        <div class="t-expressions"><strong>释义:</strong> ${result.definition}</div>
+        ${result.examples?.length ? `<div class="t-expressions"><strong>例句:</strong><ul>${result.examples.map((e) => `<li>${e}</li>`).join('')}</ul></div>` : ''}
+        <div class="t-note">📖 ${result.category}</div>
+      `;
+    } else if (result.type === 'fuzzy') {
+      content.innerHTML = `
+        <div class="t-result"><strong>🔍 未找到精确匹配，以下词条可能对你有帮助：</strong></div>
+        ${result.matches.map((m) => `
+          <div class="t-result" style="margin-bottom:6px;">
+            <strong>${m.english}</strong> <span class="t-pos">${m.pos}</span> — ${m.chinese}
+          </div>
+        `).join('')}
+      `;
+    } else if (result.type === 'ai') {
+      content.innerHTML = `<pre style="white-space:pre-wrap;font-family:inherit;">${result.content}</pre>`;
+    } else if (mode === 'quick') {
+      content.innerHTML = `<pre style="white-space:pre-wrap;font-family:inherit;">${result}</pre>`;
+    } else if (typeof result === 'object') {
       let html = '';
       if (parsed.english) html += `<div class="t-result"><strong>English:</strong> ${parsed.english}</div>`;
       if (parsed.chinese) html += `<div class="t-result"><strong>中文:</strong> ${parsed.chinese}</div>`;
