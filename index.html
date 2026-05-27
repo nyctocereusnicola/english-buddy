@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0F172A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="English Buddy — 你的品牌营销英语学习伴侣">
+  <title>English Buddy</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌟</text></svg>">
+</head>
+<body>
+  <div id="app">
+
+    <!-- ==================== Setup Screen ==================== -->
+    <div id="screen-setup" class="screen hidden"></div>
+
+    <!-- ==================== Home Screen ==================== -->
+    <div id="screen-home" class="screen hidden"></div>
+
+    <!-- ==================== Learn Screen ==================== -->
+    <div id="screen-learn" class="screen hidden"></div>
+
+    <!-- ==================== Shadow Reading Screen ==================== -->
+    <div id="screen-shadow" class="screen hidden"></div>
+
+    <!-- ==================== Translation Screen ==================== -->
+    <div id="screen-translate" class="screen hidden"></div>
+
+    <!-- ==================== Vocab List Screen ==================== -->
+    <div id="screen-vocab" class="screen hidden"></div>
+
+    <!-- ==================== Settings Screen ==================== -->
+    <div id="screen-settings" class="screen hidden"></div>
+
+    <!-- ==================== Bottom Navigation ==================== -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-screen="home">
+        <span class="nav-icon">🏠</span>
+        <span>首页</span>
+      </button>
+      <button class="nav-item" data-screen="learn">
+        <span class="nav-icon">📖</span>
+        <span>学习</span>
+      </button>
+      <button class="nav-item" data-screen="shadow">
+        <span class="nav-icon">🎙️</span>
+        <span>跟读</span>
+      </button>
+      <button class="nav-item" data-screen="translate">
+        <span class="nav-icon">🌐</span>
+        <span>翻译</span>
+      </button>
+      <button class="nav-item" data-screen="settings">
+        <span class="nav-icon">⚙️</span>
+        <span>设置</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Scripts -->
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/vocab.js"></script>
+  <script src="js/srs.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/speech.js"></script>
+  <script src="js/translator.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

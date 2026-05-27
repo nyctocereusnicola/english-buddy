@@ -1,0 +1,23 @@
+{
+  "name": "English Buddy - 英语学习伴侣",
+  "short_name": "EnglishBuddy",
+  "description": "你的品牌营销英语学习伴侣 - 记单词、练口语、学语法、看资讯",
+  "start_url": "/english-buddy/",
+  "scope": "/english-buddy/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F172A",
+  "theme_color": "#3B82F6",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
