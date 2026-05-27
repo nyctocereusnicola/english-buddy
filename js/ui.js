@@ -34,25 +34,26 @@ class UI {
         </div>
 
         <div class="setup-card">
-          <h3>🚀 开始之前</h3>
-          <p class="setup-desc">为了让 AI 更好地帮助你学习，需要配置 Gemini API Key（免费）</p>
+          <h3>🚀 AI 引擎配置</h3>
+          <p class="setup-desc">推荐使用 <strong>DeepSeek</strong>（国内直接可用，免费额度充足）</p>
 
           <div class="api-key-section">
-            <label for="api-key-input">Gemini API Key</label>
+            <label for="api-key-input">AI API Key</label>
             <div class="input-row">
-              <input type="password" id="api-key-input" placeholder="输入你的 API Key..."
+              <input type="password" id="api-key-input" placeholder="输入你的 API Key（sk-...）"
                 autocomplete="off">
               <button id="btn-toggle-key" class="btn-icon" title="显示/隐藏">👁️</button>
             </div>
-            <a href="https://aistudio.google.com/apikey" target="_blank" class="link-small">
-              📎 还没有 Key？点此免费获取 →
+            <a href="https://platform.deepseek.com/api_keys" target="_blank" class="link-small">
+              📎 去 DeepSeek 免费获取 Key →
             </a>
+            <p class="link-note">也支持 Gemini Key，粘贴后自动识别</p>
           </div>
 
           <button id="btn-start" class="btn-primary btn-full">开始学习</button>
 
           <div class="offline-notice">
-            <p>💡 也可以<strong>跳过配置</strong>，先使用离线词汇库和语音功能学习</p>
+            <p>💡 也可以<strong>跳过配置</strong>，先使用离线词汇库和发音功能学习</p>
             <button id="btn-skip" class="btn-text">跳过，先看看</button>
           </div>
         </div>
@@ -278,6 +279,21 @@ class UI {
     document.getElementById('btn-speak-retry')?.addEventListener('click', () => this.emit('learn:speakRetry'));
   }
 
+  showSpeakUnavailable(sentence) {
+    const el = document.getElementById('speak-result');
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <div class="speak-unavailable">
+        <p class="unavailable-icon">🎙️</p>
+        <p class="unavailable-title">语音识别不可用（国内暂不支持）</p>
+        <p class="unavailable-hint">请跟着下面句子<strong>大声朗读</strong>练习：</p>
+        <div class="manual-practice-text">"${sentence}"</div>
+        <p class="unavailable-tip">💡 建议在手机 Chrome/Edge 浏览器中尝试，或使用 VPN 后重试</p>
+      </div>
+    `;
+  }
+
   // ========== Shadow Reading Screen ==========
   renderShadowReading(sentences, currentIndex = 0) {
     const screen = document.getElementById('screen-shadow');
@@ -341,6 +357,21 @@ class UI {
         <span class="score-number">${pct}%</span>
       </div>
       <p class="speak-detail">你说的是: "${comparison.userText}"</p>
+    `;
+  }
+
+  showShadowUnavailable(sentence) {
+    const el = document.getElementById('shadow-result');
+    if (!el) return;
+    el.classList.remove('hidden');
+    el.innerHTML = `
+      <div class="speak-unavailable">
+        <p class="unavailable-icon">🌐</p>
+        <p class="unavailable-title">语音识别在国外暂不可用</p>
+        <p class="unavailable-hint">请跟着下面句子<strong>大声跟读</strong>练习（手动模式）：</p>
+        <div class="manual-practice-text">"${sentence}"</div>
+        <p class="unavailable-tip">💡 用 🔊 按钮听发音，然后自己大声跟读即可</p>
+      </div>
     `;
   }
 
@@ -504,11 +535,12 @@ class UI {
       </div>
       <div class="settings-container">
         <div class="setting-group">
-          <h4>API 配置</h4>
+          <h4>AI 引擎（国内推荐 DeepSeek）</h4>
           <div class="setting-item">
-            <label>Gemini API Key</label>
-            <input type="password" id="settings-api-key" placeholder="输入 API Key">
+            <label>API Key</label>
+            <input type="password" id="settings-api-key" placeholder="输入 DeepSeek 或 Gemini Key">
             <button class="btn-small" id="btn-save-key">保存</button>
+            <p class="link-note">DeepSeek: <a href="https://platform.deepseek.com/api_keys" target="_blank">获取 Key</a>（sk-开头，自动识别）</p>
           </div>
         </div>
         <div class="setting-group">

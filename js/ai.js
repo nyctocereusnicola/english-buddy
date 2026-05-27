@@ -1,34 +1,121 @@
 // ============================================================
-// English Buddy - Gemini AI Integration
+// English Buddy - AI Integration (DeepSeek / Gemini)
 // ============================================================
 
 class AI {
   constructor() {
     this.apiKey = '';
-    this.model = CONFIG.GEMINI_MODEL;
-    this.baseUrl = CONFIG.GEMINI_BASE_URL;
+    this.provider = 'deepseek'; // default
+    this.model = CONFIG.DEEPSEEK_MODEL;
+    this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
     this.loadedKey = false;
   }
 
   async init() {
-    this.apiKey = await storage.getSetting('gemini_api_key') || '';
+    // 优先尝试加载 DeepSeek Key
+    const dsKey = await storage.getSetting('deepseek_api_key') || '';
+    const gmKey = await storage.getSetting('gemini_api_key') || '';
+
+    if (dsKey) {
+      this.provider = 'deepseek';
+      this.apiKey = dsKey;
+      this.model = CONFIG.DEEPSEEK_MODEL;
+      this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
+    } else if (gmKey) {
+      this.provider = 'gemini';
+      this.apiKey = gmKey;
+      this.model = CONFIG.GEMINI_MODEL;
+      this.baseUrl = CONFIG.GEMINI_BASE_URL;
+    }
+
     this.loadedKey = !!this.apiKey;
     return this.loadedKey;
   }
 
   async setApiKey(key) {
-    this.apiKey = key.trim();
-    await storage.saveSetting('gemini_api_key', this.apiKey);
-    this.loadedKey = !!this.apiKey;
+    const trimmed = key.trim();
+    this.apiKey = trimmed;
+    // 根据 Key 格式自动判断：DeepSeek Key 以 sk- 开头
+    if (trimmed.startsWith('sk-')) {
+      this.provider = 'deepseek';
+      this.model = CONFIG.DEEPSEEK_MODEL;
+      this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
+      await storage.saveSetting('deepseek_api_key', trimmed);
+      await storage.saveSetting('ai_provider', 'deepseek');
+    } else {
+      this.provider = 'gemini';
+      this.model = CONFIG.GEMINI_MODEL;
+      this.baseUrl = CONFIG.GEMINI_BASE_URL;
+      await storage.saveSetting('gemini_api_key', trimmed);
+      await storage.saveSetting('ai_provider', 'gemini');
+    }
+    this.loadedKey = !!trimmed;
   }
 
   hasKey() {
     return this.loadedKey;
   }
 
+  getProviderName() {
+    return this.provider === 'deepseek' ? 'DeepSeek' : 'Gemini';
+  }
+
+  /**
+   * 调用 AI API（自动适配 DeepSeek / Gemini）
+   */
   async callAPI(prompt, systemInstruction) {
     if (!this.apiKey) throw new Error('API key not set');
 
+    if (this.provider === 'deepseek') {
+      return this._callDeepSeek(prompt, systemInstruction);
+    } else {
+      return this._callGemini(prompt, systemInstruction);
+    }
+  }
+
+  /**
+   * DeepSeek API（OpenAI 兼容格式）
+   */
+  async _callDeepSeek(prompt, systemInstruction) {
+    const url = `${this.baseUrl}/chat/completions`;
+
+    const messages = [];
+    if (systemInstruction) {
+      messages.push({ role: 'system', content: systemInstruction });
+    }
+    messages.push({ role: 'user', content: prompt });
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${this.apiKey}`
+      },
+      body: JSON.stringify({
+        model: this.model,
+        messages,
+        temperature: 0.7,
+        max_tokens: 1024,
+        top_p: 0.95,
+        stream: false
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      const msg = err.error?.message || `API error: ${response.status}`;
+      if (response.status === 401) throw new Error('DeepSeek Key 无效，请检查后重试');
+      throw new Error(msg);
+    }
+
+    const data = await response.json();
+    return data.choices?.[0]?.message?.content || '';
+  }
+
+  /**
+   * Gemini API
+   */
+  async _callGemini(prompt, systemInstruction) {
     const url = `${this.baseUrl}${this.model}:generateContent?key=${this.apiKey}`;
 
     const contents = [];

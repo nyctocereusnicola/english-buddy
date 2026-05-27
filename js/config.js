@@ -3,8 +3,17 @@
 // ============================================================
 
 const CONFIG = {
-  // Gemini API (free tier: https://aistudio.google.com/apikey)
-  GEMINI_API_KEY: '', // User will set this
+  // === AI 引擎（默认 DeepSeek，国内可用） ===
+  AI_PROVIDER: 'deepseek', // 'deepseek' or 'gemini'
+
+  // DeepSeek API（推荐，国内直接访问，免费额度）
+  // 获取 Key: https://platform.deepseek.com/api_keys
+  DEEPSEEK_API_KEY: '',
+  DEEPSEEK_MODEL: 'deepseek-chat',
+  DEEPSEEK_BASE_URL: 'https://api.deepseek.com',
+
+  // Gemini API（备用，需翻墙）
+  GEMINI_API_KEY: '',
   GEMINI_MODEL: 'gemini-2.0-flash',
   GEMINI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/models/',
 

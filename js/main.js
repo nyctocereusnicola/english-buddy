@@ -276,11 +276,15 @@ class App {
     const sentence = word.examples?.[0] || word.word;
     await speech.speakForShadow(sentence);
 
-    // Start listening
+    // Start listening (may not work in China due to Google block)
     speech.start({
       onResult: (userText) => {
-        const comparison = speech.compareSpeech(userText, sentence);
-        ui.showSpeakResult(comparison);
+        if (userText === '__RECOGNITION_UNAVAILABLE__') {
+          ui.showSpeakUnavailable(sentence);
+        } else {
+          const comparison = speech.compareSpeech(userText, sentence);
+          ui.showSpeakResult(comparison);
+        }
       }
     });
   }
@@ -332,8 +336,12 @@ class App {
     speech.start({
       onResult: (userText) => {
         ui.setRecordingState(false);
-        const comparison = speech.compareSpeech(userText, sentence);
-        ui.showShadowResult(comparison);
+        if (userText === '__RECOGNITION_UNAVAILABLE__') {
+          ui.showShadowUnavailable(sentence);
+        } else {
+          const comparison = speech.compareSpeech(userText, sentence);
+          ui.showShadowResult(comparison);
+        }
       }
     });
     // Auto-stop after 5 seconds

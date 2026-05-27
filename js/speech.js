@@ -1,6 +1,7 @@
 // ============================================================
-// English Buddy - Speech Recognition & Synthesis
-// Uses browser Web Speech API (free, no API key needed)
+// English Buddy - Speech Engine
+// Uses browser TTS (speaking) + optional SpeechRecognition (recording)
+// Note: SpeechRecognition may not work in China (Google servers blocked)
 // ============================================================
 
 class SpeechEngine {
@@ -10,7 +11,7 @@ class SpeechEngine {
     this.isListening = false;
     this.onResult = null;
     this.onInterim = null;
-
+    this.recognitionUnavailable = false;
     this.initRecognition();
   }
 
@@ -18,6 +19,7 @@ class SpeechEngine {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SpeechRecognition) {
       console.warn('Speech recognition not supported in this browser');
+      this.recognitionUnavailable = true;
       return;
     }
     this.recognition = new SpeechRecognition();
@@ -43,11 +45,18 @@ class SpeechEngine {
     this.recognition.onerror = (event) => {
       console.warn('Speech recognition error:', event.error);
       this.isListening = false;
+      // network error = Google servers unreachable (common in China)
+      if (event.error === 'network' || event.error === 'not-allowed') {
+        this.recognitionUnavailable = true;
+        if (this.onResult) {
+          this.onResult('__RECOGNITION_UNAVAILABLE__');
+        }
+        return;
+      }
       if (event.error === 'no-speech') {
-        // Silently retry once
         if (this.retryCount < 1) {
           this.retryCount++;
-          setTimeout(() => this.start(), 500);
+          setTimeout(() => this._startInternal(), 500);
           return;
         }
       }
@@ -65,11 +74,30 @@ class SpeechEngine {
     return !!this.recognition;
   }
 
+  isRecognitionAvailable() {
+    return !!this.recognition && !this.recognitionUnavailable;
+  }
+
   start(callbacks) {
-    if (!this.recognition) return false;
+    if (!this.recognition) {
+      if (callbacks?.onResult) {
+        callbacks.onResult('__RECOGNITION_UNAVAILABLE__');
+      }
+      return false;
+    }
+    if (this.recognitionUnavailable) {
+      if (callbacks?.onResult) {
+        callbacks.onResult('__RECOGNITION_UNAVAILABLE__');
+      }
+      return false;
+    }
     this.onResult = callbacks?.onResult || null;
     this.onInterim = callbacks?.onInterim || null;
     this.retryCount = 0;
+    return this._startInternal();
+  }
+
+  _startInternal() {
     try {
       this.recognition.start();
       this.isListening = true;
@@ -82,39 +110,50 @@ class SpeechEngine {
 
   stop() {
     if (this.recognition && this.isListening) {
-      this.recognition.stop();
+      try {
+        this.recognition.stop();
+      } catch (e) { /* ignore */ }
       this.isListening = false;
     }
   }
 
   /**
-   * Speak text using browser TTS
+   * Speak text using browser TTS (works everywhere!)
    */
   speak(text, options = {}) {
     return new Promise((resolve) => {
       if (!this.synth) {
+        console.warn('Speech synthesis not available');
         resolve();
         return;
       }
-      // Cancel any ongoing speech
       this.synth.cancel();
 
       const utterance = new SpeechSynthesisUtterance(text);
       utterance.lang = options.lang || CONFIG.SPEECH_LANG;
       utterance.rate = options.rate || CONFIG.SPEECH_RATE;
       utterance.pitch = options.pitch || CONFIG.SPEECH_PITCH;
+      utterance.volume = 1;
 
-      // Try to use a good English voice
+      // Use a good English voice
       const voices = this.synth.getVoices();
       const preferredVoice = voices.find(
-        (v) => v.lang.startsWith('en') && (v.name.includes('Google') || v.name.includes('Microsoft') || v.name.includes('Samantha') || v.name.includes('Daniel'))
+        (v) => v.lang.startsWith('en') &&
+          (v.name.includes('Google') ||
+           v.name.includes('Microsoft') ||
+           v.name.includes('Samantha') ||
+           v.name.includes('Daniel') ||
+           v.name.includes('Karen'))
       );
       if (preferredVoice) {
         utterance.voice = preferredVoice;
       }
 
       utterance.onend = () => resolve();
-      utterance.onerror = () => resolve();
+      utterance.onerror = (e) => {
+        console.warn('Speech error:', e);
+        resolve();
+      };
       this.synth.speak(utterance);
     });
   }
@@ -153,7 +192,7 @@ class SpeechEngine {
 
 const speech = new SpeechEngine();
 
-// Load voices (they load asynchronously)
+// Preload voices
 if (window.speechSynthesis) {
   window.speechSynthesis.getVoices();
   window.speechSynthesis.onvoiceschanged = () => {
