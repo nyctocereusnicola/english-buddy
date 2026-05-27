@@ -69,10 +69,11 @@ class App {
     // Setup
     ui.on('setup:start', async () => {
       const key = ui.getApiKeyInput();
+      const provider = ui.getAISetupProvider();
       if (key && key !== '••••••••••••••••') {
-        await ai.setApiKey(key);
+        await ai.setApiKey(key, provider);
         this.state.apiConfigured = true;
-        ui.showToast('✅ API Key 已保存！');
+        ui.showToast(`✅ 已连接 ${ai.getProviderName()}！`);
       }
       await this.showHome();
     });
@@ -133,11 +134,16 @@ class App {
     ui.on('settings:back', () => this.showHome());
     ui.on('settings:saveKey', async () => {
       const key = ui.getSettingsApiKey();
+      const provider = ui.getSettingsAIProvider();
       if (key) {
-        await ai.setApiKey(key);
+        await ai.setApiKey(key, provider);
         this.state.apiConfigured = true;
-        ui.showToast('✅ API Key 已更新');
+        ui.showToast(`✅ 已更新 — 当前引擎: ${ai.getProviderName()}`);
       }
+    });
+    ui.on('settings:switchProvider', async (providerId) => {
+      await ai.switchProvider(providerId);
+      ui.showToast(`🔀 已切换至 ${ai.getProviderName()}`);
     });
     ui.on('settings:export', async () => {
       const data = await storage.exportAll();
@@ -308,7 +314,7 @@ class App {
       const allProgress = await storage.getAllVocabProgress();
       const knownIds = allProgress.filter((p) => p.stage > 0).map((p) => p.wordId);
       const knownWords = VOCAB_DATA.filter((w) => knownIds.includes(w.id)).map((w) => w.word);
-      const aiSentences = await ai.generateShadowReading(knownWords.length > 5 ? knownWords : ['brand', 'marketing', 'strategy', 'campaign', 'client']);
+      const aiSentences = await ai.generateShadowReading(knownWords.length > 5 ? knownWords : ['meeting', 'project', 'strategy', 'deadline', 'client']);
       if (aiSentences) {
         sentences = aiSentences.split('\n').filter((s) => s.trim());
       }

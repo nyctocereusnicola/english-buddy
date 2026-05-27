@@ -1,55 +1,55 @@
 // ============================================================
-// English Buddy - AI Integration (DeepSeek / Gemini)
+// English Buddy - AI Integration (multi-provider)
+// Supports: DeepSeek / 通义千问 / 智谱GLM / Gemini
 // ============================================================
 
 class AI {
   constructor() {
     this.apiKey = '';
-    this.provider = 'deepseek'; // default
-    this.model = CONFIG.DEEPSEEK_MODEL;
-    this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
+    this.provider = CONFIG.AI_DEFAULT_PROVIDER;
+    this.providerConfig = CONFIG.AI_PROVIDERS[this.provider];
     this.loadedKey = false;
   }
 
   async init() {
-    // 优先尝试加载 DeepSeek Key
-    const dsKey = await storage.getSetting('deepseek_api_key') || '';
-    const gmKey = await storage.getSetting('gemini_api_key') || '';
+    // 加载之前保存的 provider 和 key
+    const savedProvider = await storage.getSetting('ai_provider') || CONFIG.AI_DEFAULT_PROVIDER;
+    const savedKey = await storage.getSetting('ai_api_key') || '';
 
-    if (dsKey) {
-      this.provider = 'deepseek';
-      this.apiKey = dsKey;
-      this.model = CONFIG.DEEPSEEK_MODEL;
-      this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
-    } else if (gmKey) {
-      this.provider = 'gemini';
-      this.apiKey = gmKey;
-      this.model = CONFIG.GEMINI_MODEL;
-      this.baseUrl = CONFIG.GEMINI_BASE_URL;
-    }
-
-    this.loadedKey = !!this.apiKey;
+    this.provider = CONFIG.AI_PROVIDERS[savedProvider] ? savedProvider : CONFIG.AI_DEFAULT_PROVIDER;
+    this.providerConfig = CONFIG.AI_PROVIDERS[this.provider];
+    this.apiKey = savedKey;
+    this.loadedKey = !!savedKey;
     return this.loadedKey;
   }
 
-  async setApiKey(key) {
+  async setApiKey(key, provider) {
     const trimmed = key.trim();
     this.apiKey = trimmed;
-    // 根据 Key 格式自动判断：DeepSeek Key 以 sk- 开头
-    if (trimmed.startsWith('sk-')) {
-      this.provider = 'deepseek';
-      this.model = CONFIG.DEEPSEEK_MODEL;
-      this.baseUrl = CONFIG.DEEPSEEK_BASE_URL;
-      await storage.saveSetting('deepseek_api_key', trimmed);
-      await storage.saveSetting('ai_provider', 'deepseek');
-    } else {
+
+    // 如果指定了 provider，用它；否则自动判断
+    if (provider && CONFIG.AI_PROVIDERS[provider]) {
+      this.provider = provider;
+    } else if (trimmed.startsWith('AIza')) {
       this.provider = 'gemini';
-      this.model = CONFIG.GEMINI_MODEL;
-      this.baseUrl = CONFIG.GEMINI_BASE_URL;
-      await storage.saveSetting('gemini_api_key', trimmed);
-      await storage.saveSetting('ai_provider', 'gemini');
+    } else if (trimmed.startsWith('sk-')) {
+      // sk- 开头的可能是 DeepSeek, 通义千问等，保持默认或已选
+      // 不自动改 provider，让用户在下拉菜单里选
     }
+
+    this.providerConfig = CONFIG.AI_PROVIDERS[this.provider];
+    await storage.saveSetting('ai_api_key', trimmed);
+    await storage.saveSetting('ai_provider', this.provider);
     this.loadedKey = !!trimmed;
+  }
+
+  /** 切换 AI 引擎 */
+  async switchProvider(providerId) {
+    if (!CONFIG.AI_PROVIDERS[providerId]) return false;
+    this.provider = providerId;
+    this.providerConfig = CONFIG.AI_PROVIDERS[providerId];
+    await storage.saveSetting('ai_provider', providerId);
+    return true;
   }
 
   hasKey() {
@@ -57,27 +57,35 @@ class AI {
   }
 
   getProviderName() {
-    return this.provider === 'deepseek' ? 'DeepSeek' : 'Gemini';
+    return this.providerConfig?.name || this.provider;
+  }
+
+  getProviderList() {
+    return Object.entries(CONFIG.AI_PROVIDERS).map(([id, cfg]) => ({
+      id, name: cfg.name, desc: cfg.desc, getKeyUrl: cfg.getKeyUrl
+    }));
   }
 
   /**
-   * 调用 AI API（自动适配 DeepSeek / Gemini）
+   * 调用 AI API（自动适配多引擎）
    */
   async callAPI(prompt, systemInstruction) {
     if (!this.apiKey) throw new Error('API key not set');
 
-    if (this.provider === 'deepseek') {
-      return this._callDeepSeek(prompt, systemInstruction);
-    } else {
+    const cfg = this.providerConfig;
+    if (cfg.type === 'gemini') {
       return this._callGemini(prompt, systemInstruction);
+    } else {
+      return this._callOpenAICompatible(prompt, systemInstruction);
     }
   }
 
   /**
-   * DeepSeek API（OpenAI 兼容格式）
+   * OpenAI 兼容接口（DeepSeek / 通义千问 / 智谱 通用）
    */
-  async _callDeepSeek(prompt, systemInstruction) {
-    const url = `${this.baseUrl}/chat/completions`;
+  async _callOpenAICompatible(prompt, systemInstruction) {
+    const cfg = this.providerConfig;
+    const url = `${cfg.baseURL}/chat/completions`;
 
     const messages = [];
     if (systemInstruction) {
@@ -92,7 +100,7 @@ class AI {
         'Authorization': `Bearer ${this.apiKey}`
       },
       body: JSON.stringify({
-        model: this.model,
+        model: cfg.model,
         messages,
         temperature: 0.7,
         max_tokens: 1024,
@@ -103,8 +111,8 @@ class AI {
 
     if (!response.ok) {
       const err = await response.json().catch(() => ({}));
-      const msg = err.error?.message || `API error: ${response.status}`;
-      if (response.status === 401) throw new Error('DeepSeek Key 无效，请检查后重试');
+      const msg = err.error?.message || `API 错误: ${response.status}`;
+      if (response.status === 401) throw new Error(`${cfg.name} Key 无效，请检查后重试`);
       throw new Error(msg);
     }
 
@@ -116,12 +124,13 @@ class AI {
    * Gemini API
    */
   async _callGemini(prompt, systemInstruction) {
-    const url = `${this.baseUrl}${this.model}:generateContent?key=${this.apiKey}`;
+    const cfg = this.providerConfig;
+    const url = `${cfg.baseURL}${cfg.model}:generateContent?key=${this.apiKey}`;
 
     const contents = [];
     if (systemInstruction) {
       contents.push({ role: 'user', parts: [{ text: systemInstruction }] });
-      contents.push({ role: 'model', parts: [{ text: 'Understood. I will follow these instructions.' }] });
+      contents.push({ role: 'model', parts: [{ text: 'Understood.' }] });
     }
     contents.push({ role: 'user', parts: [{ text: prompt }] });
 
@@ -154,16 +163,16 @@ class AI {
   }
 
   /**
-   * Generate a learning conversation using learned words
+   * 生成学习对话（含已学词汇）
    */
   async generateDialogue(knownWords, newWords, scene) {
-    const prompt = `Create a short business English dialogue (brand marketing context) using these words. 
+    const prompt = `Create a short business English dialogue using these words.
 Mark NEW words with **word**.
 
 Words the learner knows: ${knownWords.join(', ')}
 New words to introduce: ${newWords.join(', ')}
 
-Scene context: ${scene || 'A client meeting at a brand marketing agency'}
+Scene context: ${scene || 'A business meeting'}
 
 Format:
 - 6-8 exchanges between two speakers (labeled A: and B:)
@@ -174,7 +183,7 @@ Format:
 Return ONLY the dialogue, no other text.`;
 
     try {
-      return await this.callAPI(prompt, 'You are a professional English teacher specializing in business and marketing English. Create realistic, natural dialogues suitable for intermediate learners. Always mark new vocabulary with **word**.');
+      return await this.callAPI(prompt, 'You are a professional English teacher specializing in business English. Create realistic, natural dialogues suitable for intermediate learners. Always mark new vocabulary with **word**.');
     } catch (e) {
       console.error('AI dialogue generation failed:', e);
       return null;
@@ -182,15 +191,15 @@ Return ONLY the dialogue, no other text.`;
   }
 
   /**
-   * Translate with learning notes
+   * 翻译 + 学习笔记
    */
   async translate(text, direction = 'zh2en') {
     const prompt = direction === 'zh2en'
-      ? `Translate this Chinese to natural business English. Also provide a brief note on any key expressions used:\n\n"${text}"\n\nReturn format:\nTranslation: <english>\nNotes: <brief explanation of key expressions>`
+      ? `Translate this Chinese to natural English. Also provide a brief note on any key expressions used:\n\n"${text}"\n\nReturn format:\nTranslation: <english>\nNotes: <brief explanation of key expressions>`
       : `Translate this English to Chinese. If there are any idioms or phrasal verbs, explain them:\n\n"${text}"\n\nReturn format:\nTranslation: <chinese>\nNotes: <explanation of any idioms or tricky parts>`;
 
     try {
-      return await this.callAPI(prompt, 'You are a professional translator specializing in business and marketing. Provide accurate, natural translations with helpful learning notes.');
+      return await this.callAPI(prompt, 'You are a professional translator. Provide accurate, natural translations with helpful learning notes.');
     } catch (e) {
       console.error('Translation failed:', e);
       return null;
@@ -198,13 +207,13 @@ Return ONLY the dialogue, no other text.`;
   }
 
   /**
-   * Generate example sentences for a word in brand marketing context
+   * 生词造句
    */
   async generateExamples(word, chinese) {
-    const prompt = `Generate 2 natural, business-context example sentences using the word "${word}" (${chinese}). The sentences should be relevant for someone working in brand marketing, advertising, or business development. Keep sentences at an intermediate English level.\n\nReturn ONLY the sentences, one per line. No numbering.`;
+    const prompt = `Generate 2 natural example sentences using the word "${word}" (${chinese}). Sentences should be in a business/work context, at an intermediate English level.\n\nReturn ONLY the sentences, one per line. No numbering.`;
 
     try {
-      return await this.callAPI(prompt, 'You are a brand marketing professional. Generate realistic, natural-sounding example sentences.');
+      return await this.callAPI(prompt, 'You generate realistic, natural-sounding English example sentences for learners.');
     } catch (e) {
       console.error('Example generation failed:', e);
       return null;
@@ -212,7 +221,7 @@ Return ONLY the dialogue, no other text.`;
   }
 
   /**
-   * Grammar correction and explanation
+   * 语法纠错
    */
   async correctGrammar(sentence) {
     const prompt = `Analyze this English sentence and provide corrections with explanations. If it's correct, say so.\n\nSentence: "${sentence}"\n\nReturn format:\nCorrected: <corrected version or "Already correct!">\nMistakes:\n- <mistake 1> → <correction> (<explanation>)\n- <mistake 2> → <correction> (<explanation>)`;
@@ -226,10 +235,10 @@ Return ONLY the dialogue, no other text.`;
   }
 
   /**
-   * Generate a learning report / encouragement
+   * 学习报告 / 鼓励语
    */
   async generateReport(progressData) {
-    const prompt = `The learner is studying business English for brand marketing. Here's their progress:
+    const prompt = `The learner is studying English. Here's their progress:
 - Words learned: ${progressData.learned}/${progressData.totalWords}
 - Words mastered: ${progressData.mastered}
 - Today's session: ${progressData.todayWords} new words, ${progressData.todayReviews} reviews
@@ -245,18 +254,18 @@ Write a short, encouraging message in Chinese (2-3 sentences). Acknowledge their
   }
 
   /**
-   * Create a shadow reading exercise
+   * 影子跟读句子
    */
   async generateShadowReading(knownWords, difficulty = 1) {
-    const prompt = `Create 5 short English sentences for a shadow reading exercise. 
-The learner knows these words: ${knownWords.join(', ')}. 
-Context: business and brand marketing.
+    const prompt = `Create 5 short English sentences for a shadow reading exercise.
+The learner knows these words: ${knownWords.join(', ')}.
+Context: business and workplace English.
 Difficulty level: ${difficulty} (1=easy, 2=moderate, 3=challenging).
 
 Requirements:
 - Each sentence should be 8-15 words long
 - Use mostly words the learner knows
-- Each sentence should be a natural, useful business phrase
+- Each sentence should be a natural, useful phrase for work
 - Format: one sentence per line, no numbering
 
 Return ONLY the 5 sentences.`;

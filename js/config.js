@@ -3,19 +3,47 @@
 // ============================================================
 
 const CONFIG = {
-  // === AI 引擎（默认 DeepSeek，国内可用） ===
-  AI_PROVIDER: 'deepseek', // 'deepseek' or 'gemini'
+  // === 多 AI 引擎（国内可用，按需切换） ===
+  AI_DEFAULT_PROVIDER: 'deepseek',
 
-  // DeepSeek API（推荐，国内直接访问，免费额度）
-  // 获取 Key: https://platform.deepseek.com/api_keys
-  DEEPSEEK_API_KEY: '',
-  DEEPSEEK_MODEL: 'deepseek-chat',
-  DEEPSEEK_BASE_URL: 'https://api.deepseek.com',
-
-  // Gemini API（备用，需翻墙）
-  GEMINI_API_KEY: '',
-  GEMINI_MODEL: 'gemini-2.0-flash',
-  GEMINI_BASE_URL: 'https://generativelanguage.googleapis.com/v1beta/models/',
+  AI_PROVIDERS: {
+    deepseek: {
+      name: 'DeepSeek',
+      baseURL: 'https://api.deepseek.com',
+      model: 'deepseek-chat',
+      type: 'openai',
+      keyPrefix: 'sk-',
+      getKeyUrl: 'https://platform.deepseek.com/api_keys',
+      desc: '性价比高，中英文均衡'
+    },
+    qwen: {
+      name: '通义千问',
+      baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+      model: 'qwen-plus',
+      type: 'openai',
+      keyPrefix: 'sk-',
+      getKeyUrl: 'https://dashscope.console.aliyun.com/apiKey',
+      desc: '阿里出品，英文地道'
+    },
+    zhipu: {
+      name: '智谱GLM',
+      baseURL: 'https://open.bigmodel.cn/api/paas/v4',
+      model: 'glm-4-flash',
+      type: 'openai',
+      keyPrefix: '',
+      getKeyUrl: 'https://open.bigmodel.cn/usercenter/apikeys',
+      desc: '清华系，免费额度足'
+    },
+    gemini: {
+      name: 'Gemini',
+      baseURL: 'https://generativelanguage.googleapis.com/v1beta/models/',
+      model: 'gemini-2.0-flash',
+      type: 'gemini',
+      keyPrefix: 'AIza',
+      getKeyUrl: 'https://aistudio.google.com/apikey',
+      desc: 'Google 官方，需翻墙'
+    }
+  },
 
   // Learning defaults
   NEW_WORDS_PER_DAY: 5,

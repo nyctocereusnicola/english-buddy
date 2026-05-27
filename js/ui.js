@@ -30,24 +30,31 @@ class UI {
         <div class="logo-section">
           <div class="app-logo">🌟</div>
           <h1>English Buddy</h1>
-          <p class="tagline">你的品牌营销英语学习伴侣</p>
+          <p class="tagline">英语学习伴侣</p>
         </div>
 
         <div class="setup-card">
           <h3>🚀 AI 引擎配置</h3>
-          <p class="setup-desc">推荐使用 <strong>DeepSeek</strong>（国内直接可用，免费额度充足）</p>
+          <p class="setup-desc">多 AI 引擎可选：<strong>DeepSeek</strong> / <strong>通义千问</strong> / <strong>智谱GLM</strong> / <strong>Gemini</strong></p>
 
           <div class="api-key-section">
-            <label for="api-key-input">AI API Key</label>
+            <label for="ai-provider-select">AI 引擎</label>
+            <select id="ai-provider-select">
+              <option value="deepseek">DeepSeek — 性价比高</option>
+              <option value="qwen">通义千问 — 英文地道</option>
+              <option value="zhipu">智谱GLM — 免费额度足</option>
+              <option value="gemini">Gemini — 需翻墙</option>
+            </select>
+            <a id="ai-get-key-link" href="https://platform.deepseek.com/api_keys" target="_blank" class="link-small">
+              📎 点此免费获取 Key →
+            </a>
+
+            <label for="api-key-input" style="margin-top:12px;">API Key</label>
             <div class="input-row">
-              <input type="password" id="api-key-input" placeholder="输入你的 API Key（sk-...）"
+              <input type="password" id="api-key-input" placeholder="粘贴你的 API Key"
                 autocomplete="off">
               <button id="btn-toggle-key" class="btn-icon" title="显示/隐藏">👁️</button>
             </div>
-            <a href="https://platform.deepseek.com/api_keys" target="_blank" class="link-small">
-              📎 去 DeepSeek 免费获取 Key →
-            </a>
-            <p class="link-note">也支持 Gemini Key，粘贴后自动识别</p>
           </div>
 
           <button id="btn-start" class="btn-primary btn-full">开始学习</button>
@@ -64,6 +71,18 @@ class UI {
       const input = document.getElementById('api-key-input');
       input.type = input.type === 'password' ? 'text' : 'password';
     };
+
+    // AI 引擎切换时更新 Key 获取链接
+    const providerSelect = document.getElementById('ai-provider-select');
+    const keyLink = document.getElementById('ai-get-key-link');
+    providerSelect.onchange = () => {
+      const cfg = CONFIG.AI_PROVIDERS[providerSelect.value];
+      if (cfg && keyLink) {
+        keyLink.href = cfg.getKeyUrl;
+        keyLink.textContent = `📎 去 ${cfg.name} 免费获取 Key →`;
+      }
+    };
+
     document.getElementById('btn-start').onclick = () => this.emit('setup:start');
     document.getElementById('btn-skip').onclick = () => this.emit('setup:skip');
   }
@@ -79,6 +98,11 @@ class UI {
   getApiKeyInput() {
     const input = document.getElementById('api-key-input');
     return input ? input.value : '';
+  }
+
+  getAISetupProvider() {
+    const sel = document.getElementById('ai-provider-select');
+    return sel ? sel.value : 'deepseek';
   }
 
   // ========== Home Screen ==========
@@ -179,7 +203,7 @@ class UI {
       'Every word you learn opens a new door.',
       'Small steps every day lead to big results.',
       'Your English journey is going great!',
-      'Brand marketing pros speak English — you will too!',
+      'Business English opens doors — keep going!',
     ];
     return texts[Math.floor(Math.random() * texts.length)];
   }
@@ -535,12 +559,21 @@ class UI {
       </div>
       <div class="settings-container">
         <div class="setting-group">
-          <h4>AI 引擎（国内推荐 DeepSeek）</h4>
+          <h4>AI 引擎</h4>
+          <div class="setting-item">
+            <label>选择引擎</label>
+            <select id="settings-ai-provider">
+              <option value="deepseek">DeepSeek — 性价比高</option>
+              <option value="qwen">通义千问 — 英文地道</option>
+              <option value="zhipu">智谱GLM — 免费额度足</option>
+              <option value="gemini">Gemini — 需翻墙</option>
+            </select>
+            <a id="settings-key-link" href="https://platform.deepseek.com/api_keys" target="_blank" class="link-small">📎 获取 Key →</a>
+          </div>
           <div class="setting-item">
             <label>API Key</label>
-            <input type="password" id="settings-api-key" placeholder="输入 DeepSeek 或 Gemini Key">
+            <input type="password" id="settings-api-key" placeholder="粘贴 API Key">
             <button class="btn-small" id="btn-save-key">保存</button>
-            <p class="link-note">DeepSeek: <a href="https://platform.deepseek.com/api_keys" target="_blank">获取 Key</a>（sk-开头，自动识别）</p>
           </div>
         </div>
         <div class="setting-group">
@@ -585,10 +618,31 @@ class UI {
     document.getElementById('settings-speed')?.addEventListener('change', (e) => {
       this.emit('settings:speed', parseFloat(e.target.value));
     });
+
+    // AI provider selector in settings
+    const providerSel = document.getElementById('settings-ai-provider');
+    const keyLink = document.getElementById('settings-key-link');
+    providerSel?.addEventListener('change', () => {
+      const cfg = CONFIG.AI_PROVIDERS[providerSel.value];
+      if (cfg && keyLink) {
+        keyLink.href = cfg.getKeyUrl;
+        keyLink.textContent = `📎 获取 ${cfg.name} Key →`;
+      }
+      this.emit('settings:switchProvider', providerSel.value);
+    });
   }
 
   getSettingsApiKey() {
     return document.getElementById('settings-api-key')?.value || '';
+  }
+
+  getSettingsAIProvider() {
+    return document.getElementById('settings-ai-provider')?.value || 'deepseek';
+  }
+
+  setSettingsAIProvider(providerId) {
+    const sel = document.getElementById('settings-ai-provider');
+    if (sel) sel.value = providerId;
   }
 
   // ========== Toast / Loading ==========
